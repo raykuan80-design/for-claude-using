@@ -148,3 +148,27 @@ button.link { background: none; border: 0; padding: 0; color: var(--primary); fo
 .imp-list .check { flex: 1; min-width: 0; align-items: flex-start; }
 .imp-list select { width: auto; padding: 4px 6px; font-size: 13px; }
 .imp-list li.dup { opacity: .5; }
+
+/* 年收入 */
+.table-scroll { overflow-x: auto; }
+table.year-table { width: 100%; border-collapse: collapse; font-size: 14px; white-space: nowrap; }
+.year-table th, .year-table td { padding: 7px 6px; text-align: right; border-bottom: 1px solid var(--line); }
+.year-table th:first-child, .year-table td:first-child { text-align: left; }
+.year-table th { color: var(--muted); font-weight: 500; }
+.year-table tfoot td { font-weight: 700; border-bottom: 0; }
+.year-table tr.future td { color: var(--muted); }
+.year-table tr.cur td { background: var(--bg); }
+.ybars { display: flex; align-items: flex-end; gap: 4px; height: 150px; margin: 18px 0 20px; }
+.ybar { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; height: 100%; position: relative; cursor: pointer; }
+.ybar .seg { width: 100%; border-radius: 3px 3px 0 0; background: var(--primary); }
+.ybar .seg.other { background: var(--ok); border-radius: 0; }
+.ybar .val { position: absolute; top: -16px; left: -4px; right: -4px; text-align: center; font-size: 9px; white-space: nowrap; color: var(--muted); }
+.ybar .day { position: absolute; bottom: -18px; left: 0; right: 0; text-align: center; font-size: 10px; color: var(--muted); white-space: nowrap; }
+.ybar.cur .day { color: var(--primary); font-weight: 700; }
+.legend { display: flex; gap: 12px; font-size: 12px; color: var(--muted); margin-top: 6px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+@media (max-width: 480px) {
+  .year-table { font-size: 13px; }
+  .year-table th, .year-table td { padding: 7px 3px; }
+  .year-table .hrs { display: none; }
+}

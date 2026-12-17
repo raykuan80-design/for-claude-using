@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="src/styles.css?v=202611241059">
+<link rel="stylesheet" href="src/styles.css?v=202612171731">
 </head>
 <body>
 <header class="top">
@@ -23,6 +23,7 @@
   <button data-tab="detail">明細</button>
   <button data-tab="events">紀錄</button>
   <button data-tab="money">支出</button>
+  <button data-tab="year">年收入</button>
   <button data-tab="settings">設定</button>
   <button data-tab="help">說明</button>
 </nav>
@@ -179,6 +180,38 @@
     </div>
   </section>
 
+  <!-- 年收入 -->
+  <section id="tab-year" class="tab" hidden>
+    <div class="month-nav">
+      <button class="ghost small" data-year="-1" type="button">‹</button>
+      <strong id="yearLabel"></strong>
+      <button class="ghost small" data-year="1" type="button">›</button>
+    </div>
+    <div class="kpis" id="yearKpis"></div>
+    <div class="card"><h2>每月收入</h2><div id="yearChart" class="chart"></div></div>
+    <div class="card">
+      <h2>逐月明細</h2>
+      <div class="table-scroll"><table class="year-table">
+        <thead><tr><th>月份</th><th class="hrs">工時</th><th>薪資</th><th>其他</th><th>支出</th><th>結餘</th></tr></thead>
+        <tbody id="yearRows"></tbody>
+        <tfoot id="yearFoot"></tfoot>
+      </table></div>
+      <p class="muted small-text">點月份可以跳到那個月的總覽。薪資照打卡和課表算（跟總覽的「預估薪資」一樣），還沒上完的課不會先算進來。</p>
+    </div>
+    <div class="card"><h2>各地點全年</h2><div id="yearByPlace"></div></div>
+    <div class="card">
+      <h2>其他收入</h2>
+      <p class="muted small-text">打卡以外的收入，例如年終、獎金、家教、退稅。記在哪個月就算進哪個月。</p>
+      <ul id="otherIncomeList" class="event-list"></ul>
+      <form id="otherIncomeForm" class="grid-form" style="margin-top:10px">
+        <label class="field">日期<input type="date" name="date" required></label>
+        <label class="field">金額<input type="number" name="amount" min="1" step="1" inputmode="numeric" placeholder="0" required></label>
+        <label class="field">項目<input name="name" required autocomplete="off" placeholder="年終獎金"></label>
+        <button class="ghost" type="submit">＋ 新增收入</button>
+      </form>
+    </div>
+  </section>
+
   <!-- 設定 -->
   <section id="tab-settings" class="tab" hidden>
     <div class="card">
@@ -320,6 +353,6 @@
 </dialog>
 
 <div id="toast" class="toast" hidden></div>
-<script type="module" src="src/app.js?v=202611241059"></script>
+<script type="module" src="src/app.js?v=202612171731"></script>
 </body>
 </html>
