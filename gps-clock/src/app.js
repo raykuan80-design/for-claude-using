@@ -1,12 +1,12 @@
 // 畫面與操作
-import * as store from './store.js?v=202611241059';
-import { pairSessions, STATUS_LABEL, isPending, counts } from './core/pairing.js?v=202611241059';
-import { monthStats, sessionsCsv } from './core/stats.js?v=202611241059';
-import { nearestPlace } from './core/geo.js?v=202611241059';
-import { typeLabel } from './core/parse.js?v=202611241059';
-import { parseSchedule, applySchedule, classesOn, uncoveredClasses } from './core/schedule.js?v=202611241059';
-import { DEFAULT_CATEGORIES, cleanExpense, expenseStats, expensesCsv, newId, parseImport, markImport } from './core/expenses.js?v=202611241059';
-import { nowString, monthOf, dateOf, hm, shiftMonth, formatDuration, hours, isValid } from './core/time.js?v=202611241059';
+import * as store from './store.js?v=202612171731';
+import { pairSessions, STATUS_LABEL, isPending, counts } from './core/pairing.js?v=202612171731';
+import { monthStats, sessionsCsv, yearStats } from './core/stats.js?v=202612171731';
+import { nearestPlace } from './core/geo.js?v=202612171731';
+import { typeLabel } from './core/parse.js?v=202612171731';
+import { parseSchedule, applySchedule, classesOn, uncoveredClasses } from './core/schedule.js?v=202612171731';
+import { DEFAULT_CATEGORIES, cleanExpense, expenseStats, expensesCsv, newId, parseImport, markImport } from './core/expenses.js?v=202612171731';
+import { nowString, monthOf, dateOf, hm, shiftMonth, formatDuration, hours, isValid } from './core/time.js?v=202612171731';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -15,6 +15,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const state = {
   tab: 'home',
   month: monthOf(nowString()),
+  year: nowString().slice(0, 4),
   today: dateOf(nowString()),
   gps: null, // { place, distance, inside }
   undo: null, // { event, timer }
@@ -82,6 +83,7 @@ function render() {
   renderDetail(ss);
   renderEvents();
   renderMoney(ss);
+  renderYear(ss);
   renderSettings();
   renderHelp();
 }
@@ -306,6 +308,62 @@ function renderMoney(ss) {
   $('#inboxBad').innerHTML = bad.length ? `<p class="small-text">Apple Pay 捷徑寫入的這幾筆看不懂（要是「金額,商家」）：</p>` + bad.map((x, i) =>
     `<div class="tip-row"><span>${esc(x.path.split('/').pop())}：${esc(x.text) || '（空白）'}</span><button class="ghost small danger" data-delinbox="${i}" type="button">刪除</button></div>`).join('') : '';
   renderImportPreview();
+}
+
+// ---------- 年收入 ----------
+function renderYear(raw) {
+  const settings = store.getSettings();
+  const ss = allocate(raw);
+  const thisMonth = monthOf(state.today);
+  const other = settings.otherIncome || [];
+  const y = yearStats(state.year, {
+    monthPay: (m) => monthStats(ss, m, settings.places),
+    monthExpense: (m) => expenseStats(store.allExpenses(), settings.fixedExpenses, m).total,
+    otherIncome: other,
+    upTo: thisMonth,
+  });
+  $('#yearLabel').textContent = `${state.year} 年`;
+  const kpi = (v, l) => `<div class="kpi"><div class="v">${v}</div><div class="l">${l}</div></div>`;
+  const isThisYear = state.year === state.today.slice(0, 4);
+  $('#yearKpis').innerHTML =
+    kpi(money(y.income), isThisYear ? '今年收入（到目前）' : '全年收入') +
+    kpi(money(y.expense), '全年支出') +
+    kpi(`<span class="${y.net < 0 ? 'danger' : 'ok'}">${money(y.net)}</span>`, '結餘') +
+    kpi(money(y.avgIncome), `平均每月收入（${y.activeMonths} 個月）`) +
+    kpi(formatDuration(y.totalSec), '全年工時') +
+    (y.other ? kpi(money(y.other), '其中其他收入') : '');
+
+  const max = Math.max(1, ...y.months.map((m) => m.income));
+  $('#yearChart').innerHTML = `<div class="ybars">${y.months.map((m) => {
+    const cls = ['ybar', m.month === thisMonth && 'cur'].filter(Boolean).join(' ');
+    const val = m.income ? `<span class="val">${m.income >= 10000 ? (Math.round(m.income / 1000) / 10) + '萬' : m.income.toLocaleString()}</span>` : '';
+    return `<div class="${cls}" data-gomonth="${m.month}" title="${m.month}">${val}` +
+      (m.other ? `<div class="seg other" style="height:${(m.other / max) * 100}%"></div>` : '') +
+      `<div class="seg" style="height:${(m.pay / max) * 100}%"></div><span class="day">${+m.month.slice(5)}</span></div>`;
+  }).join('')}</div><div class="legend"><span><i style="background:var(--primary)"></i>薪資</span><span><i style="background:var(--ok)"></i>其他收入</span></div>`;
+
+  const cell = (n) => (n ? money(n) : '<span class="muted">—</span>');
+  $('#yearRows').innerHTML = y.months.map((m) => `<tr class="${[m.future && 'future', m.month === thisMonth && 'cur'].filter(Boolean).join(' ')}">
+      <td><button class="link" data-gomonth="${m.month}" type="button">${+m.month.slice(5)} 月</button></td>
+      <td class="hrs">${m.sec ? Math.round(m.sec / 360) / 10 + 'h' : '<span class="muted">—</span>'}</td>
+      <td>${cell(m.pay)}</td><td>${cell(m.other)}</td><td>${cell(m.expense)}</td>
+      <td>${m.income || m.expense ? `<span class="${m.net < 0 ? 'danger' : ''}">${money(m.net)}</span>` : '<span class="muted">—</span>'}</td></tr>`).join('');
+  $('#yearFoot').innerHTML = `<tr><td>合計</td><td class="hrs">${Math.round(y.totalSec / 360) / 10}h</td><td>${money(y.pay)}</td><td>${money(y.other)}</td><td>${money(y.expense)}</td>
+    <td><span class="${y.net < 0 ? 'danger' : ''}">${money(y.net)}</span></td></tr>`;
+
+  $('#yearByPlace').innerHTML = y.byPlace.length
+    ? y.byPlace.map((p) => `<div class="place-row"><span><span class="dot" style="background:${store.colorOf(p.place)}"></span>${esc(p.place)}</span>
+        <span>${formatDuration(p.seconds)}${p.perClass ? `（${p.classes} 堂）` : ''}${p.pay ? ` · ${money(p.pay)}` : ''}</span></div>`).join('')
+    : '<p class="muted">這一年還沒有工時。</p>';
+
+  const list = other.filter((x) => x.date && x.date.startsWith(state.year)).sort((a, b) => (a.date < b.date ? 1 : -1));
+  $('#otherIncomeList').innerHTML = list.length ? list.map((x) => `<li>
+      <span><b>${esc(x.name)}</b> <span class="muted small-text">${+x.date.slice(5, 7)}/${+x.date.slice(8)}</span></span>
+      <span class="exp-amt">${money(x.amount)}</span>
+      <button class="ghost small danger" data-delincome="${esc(x.id)}" type="button">刪除</button></li>`).join('')
+    : '<li class="empty">這一年還沒有其他收入。</li>';
+  const f = $('#otherIncomeForm').elements;
+  if (!f.date.value || !f.date.value.startsWith(state.year)) f.date.value = isThisYear ? state.today : `${state.year}-12-31`;
 }
 
 /** 匯入預覽：每筆可勾選、改類別 */
@@ -740,6 +798,39 @@ function bind() {
       toast(`已刪除，${state.month.replace('-', '/')} 起不再計入`);
       render();
     });
+  });
+
+  // 年收入
+  $('#tab-year').addEventListener('click', (e) => {
+    const y = e.target.closest('[data-year]');
+    if (y) { state.year = String(+state.year + +y.dataset.year); render(); return; }
+    const g = e.target.closest('[data-gomonth]');
+    if (g) { state.month = g.dataset.gomonth; $('#tabs [data-tab=home]').click(); render(); return; }
+    const d = e.target.closest('[data-delincome]');
+    if (d) twoStep(d, async () => {
+      const s = store.getSettings();
+      await store.saveSettings({ ...s, otherIncome: (s.otherIncome || []).filter((x) => x.id !== d.dataset.delincome) });
+      toast('已刪除');
+      render();
+    });
+  });
+  $('#otherIncomeForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!store.getConn()) { toast('先到「設定」連上 GitHub'); return; }
+    const f = e.target.elements;
+    const amount = Math.round(Number(f.amount.value));
+    if (!(amount > 0)) { toast('金額要大於 0'); return; }
+    const name = f.name.value.trim();
+    const date = f.date.value;
+    if (!name || !date) { toast('要填日期和項目'); return; }
+    const s = store.getSettings();
+    try {
+      await store.saveSettings({ ...s, otherIncome: [...(s.otherIncome || []), { id: newId(), date, name, amount }] });
+      toast(`已記下：${name} ${money(amount)}`);
+      e.target.reset();
+      if (date.slice(0, 4) !== state.year) state.year = date.slice(0, 4);
+    } catch (err) { toast('儲存失敗：' + errMsg(err)); }
+    render();
   });
 
   $('#loanForm').addEventListener('submit', async (e) => {

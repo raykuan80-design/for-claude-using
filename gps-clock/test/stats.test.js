@@ -63,3 +63,24 @@ test('GPS 最近地點', () => {
   assert.equal(nearestPlace({ lat: 0, lng: 0 }, [{ name: 'x' }]), null);
   assert.ok(Math.abs(distanceMeters({ lat: 25, lng: 121 }, { lat: 25.001, lng: 121 }) - 111) < 1);
 });
+
+test('年度統計：加總各月收入、其他收入、支出，未來月份不算支出', async () => {
+  const { yearStats } = await import('../src/core/stats.js');
+  const pays = { '2026-09': 30000, '2026-10': 100000, '2026-11': 90000 };
+  const y = yearStats('2026', {
+    monthPay: (m) => ({ pay: pays[m] ?? null, totalSec: pays[m] ? 3600 : 0, byPlace: pays[m] ? [{ place: '鼎盛', seconds: 3600, classes: 1, pay: pays[m] }, { place: '家', seconds: 99, noCount: true }] : [] }),
+    monthExpense: () => 1000,
+    otherIncome: [{ date: '2026-12-31', name: '年終', amount: 5000 }, { date: '2025-12-01', name: '舊', amount: 9 }],
+    upTo: '2026-11',
+  });
+  assert.equal(y.months.length, 12);
+  assert.equal(y.pay, 220000);
+  assert.equal(y.other, 5000);
+  assert.equal(y.income, 225000);
+  assert.equal(y.expense, 11000); // 1–11 月
+  assert.equal(y.net, 214000);
+  assert.equal(y.months[11].expense, 0);
+  assert.equal(y.months[11].income, 5000);
+  assert.equal(y.activeMonths, 4);
+  assert.deepEqual(y.byPlace.map((p) => [p.place, p.pay, p.seconds]), [['鼎盛', 220000, 3 * 3600]]);
+});

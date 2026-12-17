@@ -1,6 +1,6 @@
 // 月統計、薪資、匯出 CSV
-import { daysInMonth, hours, hm } from './time.js?v=202611241059';
-import { counts, isPending, STATUS_LABEL } from './pairing.js?v=202611241059';
+import { daysInMonth, hours, hm } from './time.js?v=202612171731';
+import { counts, isPending, STATUS_LABEL } from './pairing.js?v=202612171731';
 
 /**
  * @returns { totalSec, days, avgSec, pending, byPlace:[{place,seconds,classes,wage,perClass,pay}], daily:[{date, byPlace:{place:sec}, total}], pay, classSec }
@@ -74,4 +74,38 @@ export function sessionsCsv(sessions, month) {
     ]);
   }
   return '\uFEFF' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
+}
+
+/**
+ * 年度統計：把 12 個月的 monthStats、支出、其他收入加總。
+ * 還沒到的月份（> upTo）不算支出（固定支出不會提前算進去）。
+ * @param monthPay (month) => { pay, totalSec, byPlace }   通常就是 monthStats
+ * @param monthExpense (month) => 支出總額
+ * @param otherIncome [{ date:'yyyy-MM-dd', name, amount }]
+ * @returns { months:[{month, sec, pay, other, income, expense, net, future}], totalSec, pay, other, income, expense, net, byPlace:[{place, seconds, classes, pay}], activeMonths, avgIncome }
+ */
+export function yearStats(year, { monthPay, monthExpense, otherIncome = [], upTo }) {
+  const months = [];
+  const placeMap = new Map();
+  let totalSec = 0, pay = 0, other = 0, expense = 0, activeMonths = 0;
+  for (let m = 1; m <= 12; m++) {
+    const month = `${year}-${String(m).padStart(2, '0')}`;
+    const future = upTo != null && month > upTo;
+    const st = monthPay(month);
+    const p = st.pay || 0;
+    const o = otherIncome.filter((x) => x.date && x.date.startsWith(month)).reduce((a, x) => a + x.amount, 0);
+    const e = future ? 0 : monthExpense(month);
+    for (const bp of st.byPlace || []) {
+      if (bp.noCount) continue;
+      const cur = placeMap.get(bp.place) || { place: bp.place, seconds: 0, classes: 0, pay: 0, perClass: bp.perClass };
+      cur.seconds += bp.seconds; cur.classes += bp.classes || 0; cur.pay += bp.pay || 0;
+      placeMap.set(bp.place, cur);
+    }
+    if (p || o) activeMonths++;
+    totalSec += st.totalSec || 0; pay += p; other += o; expense += e;
+    months.push({ month, sec: st.totalSec || 0, pay: p, other: o, income: p + o, expense: e, net: p + o - e, future });
+  }
+  const income = pay + other;
+  const byPlace = [...placeMap.values()].sort((a, b) => b.pay - a.pay || b.seconds - a.seconds);
+  return { months, totalSec, pay, other, income, expense, net: income - expense, byPlace, activeMonths, avgIncome: activeMonths ? Math.round(income / activeMonths) : 0 };
 }
